@@ -62,21 +62,42 @@ def lookup_site_outcome(db, session_id, correction_id, group):
     return _read_outcome(db, (session_id, correction_id, group.group_id), group)
 
 
-def settle_group(db, session_id, correction_id, group):
+def _site_basis(db, session_id, group, installed):
+    current = index_pairings_by_line(installed)
+    linked = {current[line].pair_id for line in group.lines if line in current}
+    records = sorted(
+        (record for pair in group.before
+         for record in read_pair_actuals(db, session_id, pair.pair_id)),
+        key=lambda record: record.sequence,
+    )
+    return {
+        'site_pair_ids': sorted(linked),
+        'played_receipt_ids': [record.cue_id for record in records],
+    }
+
+
+def settle_group(db, session_id, correction_id, group, parallel=False):
     keys = (session_id, correction_id, group.group_id)
     with transaction(db):
         existing = _read_outcome(db, keys, group)
         if existing is not None:
             return existing
         installed = read_installed_table(db, session_id)
-        if group.affected(installed) != group.before:
-            raise RuntimeError('site correction conflicts with its starting table')
-        started = any(read_pair_actuals(db, session_id, pair.pair_id) for pair in group.before)
-        if started:
-            outcome = group.outcome('kept')
+        basis = _site_basis(db, session_id, group, installed) if parallel else None
+        before_ids = {pair.pair_id for pair in group.before}
+        current = index_pairings_by_line(installed)
+        starting_position_lost = {pair.pair_id for pair in group.affected(installed)} != before_ids
+        incoming_occupied = any(
+            (holder := current.get(line_id)) is not None and holder.pair_id not in before_ids
+            for pair in group.after for line_id in pair.members
+        )
+        if starting_position_lost or incoming_occupied:
+            outcome = group.outcome('stale', basis)
+        elif any(read_pair_actuals(db, session_id, pair.pair_id) for pair in group.before):
+            outcome = group.outcome('kept', basis)
         else:
             save_installed_table(db, session_id, group.replace(installed, group.after))
-            outcome = group.outcome('applied')
+            outcome = group.outcome('applied', basis)
         db.execute('''
             INSERT INTO site_corrections (session_id, correction_id, group_id, proposal, outcome)
             VALUES (?, ?, ?, ?, ?)

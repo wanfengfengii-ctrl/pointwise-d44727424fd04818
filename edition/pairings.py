@@ -102,9 +102,13 @@ class PairChange:
     def from_dict(cls, value):
         return cls(tuple(value['lines']), table_from_data(value['before']), table_from_data(value['after']))
 
-    def outcome(self, status):
+    def outcome(self, status, basis=None):
         pairs = self.after if status == 'applied' else self.before
-        return dict(group_id=self.group_id, lines=list(self.lines), status=status, pairs=table_data(pairs))
+        result = dict(group_id=self.group_id, lines=list(self.lines), status=status,
+                      pairs=table_data(pairs))
+        if basis is not None:
+            result['basis'] = basis
+        return result
 
     def affected(self, table):
         members = set(self.lines)

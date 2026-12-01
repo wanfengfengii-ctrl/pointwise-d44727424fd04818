@@ -16,7 +16,7 @@ from dispatch.cues import (initialize_cues, issue_cue, mark_submitted, read_cue,
                            record_observed_outcome, validate_cue_parameters)
 from dispatch.queues import seat_candidates
 from dispatch.sessions import (initialize_sessions, open_session, read_session,
-                               require_open_session)
+                               require_open_session, validate_policy)
 from edition.corrections import correct, has_pending_correction, initialize_corrections
 from edition.proofs import create_proof, initialize_proofs
 from edition.releases import initialize_releases, publish_release, read_release
@@ -137,10 +137,17 @@ def _read_release(service, editor, floor, values):
 
 def _open(service, editor, floor, values):
     session_id = _id(values, 'session_id')
+    parallel = values.get('parallel_corrections', False)
+    if not isinstance(parallel, bool):
+        raise Fault('invalid_parallel_corrections')
+    policy = validate_policy(values['correction_policy']) if 'correction_policy' in values else 'editorial_first'
     with transaction(editor):
         release = read_release(editor, session_id)
-        open_session(floor, release)
-        return dict(session_id=session_id, status='open', seats=seat_candidates(floor, release))
+        session = open_session(floor, release, parallel=parallel, policy=policy if parallel else None)
+        result = dict(session_id=session_id, status='open', seats=seat_candidates(floor, release))
+        if session.parallel:
+            result['correction_policy'] = session.policy
+        return result
 
 
 def _cue(service, editor, floor, values):
@@ -162,6 +169,9 @@ def _result(service, editor, floor, values):
 
 def _correct(service, editor, floor, values):
     session_id, correction_id = _id(values, 'session_id'), _id(values, 'correction_id')
+    session = read_session(floor, session_id)
+    parallel = session.parallel
+    policy = session.policy or 'editorial_first'
 
     def lookup(group):
         key = (session_id, correction_id, group.group_id)
@@ -173,12 +183,13 @@ def _correct(service, editor, floor, values):
         key = (session_id, correction_id, group.group_id)
         if not service.allow('correct', 'deliver', key):
             return None
-        outcome = settle_group(floor, session_id, correction_id, group)
+        outcome = settle_group(floor, session_id, correction_id, group, parallel=parallel)
         return outcome if service.allow('correct', 'reply', key) else None
 
     return correct(editor, session_id, correction_id, values.get('pairs'),
                    require_open=lambda: require_open_session(floor, session_id),
-                   submit_group=submit, lookup_group=lookup)
+                   submit_group=submit, lookup_group=lookup,
+                   parallel=parallel, policy=policy)
 
 
 def _actuals(service, editor, floor, values):
