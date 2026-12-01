@@ -1,0 +1,15 @@
+{
+  "lines": [
+    {"line_id":"a", "language":"zh", "text":"请往前看", "source":{"document":"晨场导览稿", "locator":"书架"}},
+    {"line_id":"b", "language":"en", "text":"Please look ahead at the shelves.", "source":{"document":"Morning guide", "locator":"Shelves"}},
+    {"line_id":"c", "language":"zh", "text":"请往前看", "source":{"document":"晨场导览稿", "locator":"楼梯"}},
+    {"line_id":"d", "language":"en", "text":"Please look ahead at the stairs.", "source":{"document":"Morning guide", "locator":"Stairs"}},
+    {"line_id":"e", "language":"zh", "text":"这边是作品墙。", "source":{"document":"晨场导览稿", "locator":"作品墙"}},
+    {"line_id":"f", "language":"en", "text":"The display is on this side.", "source":{"document":"Morning guide", "locator":"Display"}},
+    {"line_id":"g", "language":"en", "text":"The community artwork is along this wall.", "source":{"document":"Morning guide", "locator":"Community wall"}},
+    {"line_id":"h", "language":"zh", "text":"感谢参加今天的讲堂。", "source":{"document":"晨场导览稿", "locator":"致谢"}},
+    {"line_id":"i", "language":"en", "text":"Thank you for joining today's talk.", "source":{"document":"Morning guide", "locator":"Thanks"}}
+  ],
+  "pairs": [["a", "b"], ["c", "d"], ["e", "f"], ["h", "i"]],
+  "delivery": [["i", "en"], ["h", "zh"]]
+}
